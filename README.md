@@ -24,7 +24,7 @@ Double-clicking `index.html` will not work, because browsers don't let a page op
 
 ## Progress
 
-Progress is saved in the browser (local storage) on the device being used. Nothing is sent anywhere. Clearing the browser's site data erases it.
+Progress is saved in the browser (local storage) on the device being used, after every step, so a refresh in the middle of a mission comes back to the same spot. Nothing is sent anywhere. Private or Incognito windows forget it when they close. Clearing the browser's site data erases it.
 
 ## Credits
 

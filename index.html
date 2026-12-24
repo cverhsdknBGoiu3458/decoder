@@ -36,6 +36,7 @@ svg{display:block}
 .poster .txt{position:relative;padding:clamp(20px,5vh,56px) 20px 0;text-align:center}
 .poster h1{font-size:clamp(38px,8vw,92px)}
 .poster p{font-size:clamp(17px,2vw,22px);margin:10px auto 18px;max-width:34em}
+.poster .sv{font-size:18px;margin:16px auto 0}.poster .warn{font-size:17px;background:#fffefa;border-radius:10px;padding:10px 16px;margin:14px auto 0;max-width:30em}
 .poster .foot{position:absolute;bottom:14px;left:0;right:0;text-align:center}
 .link{color:#fff;text-decoration:underline;padding:12px;font-size:16px}
 /* map */
@@ -152,9 +153,16 @@ const shuf=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1
 const pick=a=>a[Math.random()*a.length|0];
 
 /* ---------- saved progress (this browser only) ---------- */
-const KEY='glitch1',fresh=()=>({done:{},bolts:0,trouble:{},open:1,own:['c0','h0','t0','a0','f0'],wear:{c:0,h:0,t:0,a:0,f:0},log:{},misc:{},intro:0,seen:{},end:0});
+const KEY='glitch1',fresh=()=>({done:{},bolts:0,trouble:{},open:1,own:['c0','h0','t0','a0','f0'],wear:{c:0,h:0,t:0,a:0,f:0},log:{},misc:{},intro:0,seen:{},end:0,at:{},last:'',sel:0});
 let S=fresh();try{S=Object.assign(fresh(),JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){canSave=false}};
+let canSave=(()=>{try{const t=KEY+'-test';localStorage.setItem(t,'1');const ok=localStorage.getItem(t)==='1';localStorage.removeItem(t);return ok}catch(e){return false}})();
+/* save the exact spot inside a mission, after every step; h=1 when the battery hit for this step is about to land */
+const mark=(R,d,h=0)=>{S.at[R.key]={...d,hits:R.hits+h,tot:R.total,earn:R.earn,miss:[...R.miss]};save()};
+/* a saved spot is used only if it still fits the game's content */
+function spot(n,m){const k=n+'-'+m,c=S.at[k];if(!c)return null;let ok=false;try{const z=Z[n-1];
+  ok=c.tot>0&&c.hits<=c.tot&&Array.isArray(c.miss)&&(m===0?c.i>=0&&c.i<=z.cards.length+z.demo.length+z.hearts.length:m===5?!!z.pages[Math.min(c.pg,z.pages.length-1)]:m===4?c.l.every(i=>z.say[i]):m===2&&n<9?c.x<=z.chains[c.c].length:c.q.every(q=>getRef(q)))}catch(e){}
+  if(!ok){delete S.at[k];return null}return c}
 
 /* ---------- sound ---------- */
 let AC=null,raw=null,cur=null,playNo=0;const cache={};
@@ -227,13 +235,19 @@ const SPK='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9v6h4l6 5V4L7
 const bolts=()=>`<span class="bolts" title="Bolts">${BOLT}<span id="bn">${S.bolts}</span></span>`;
 
 /* ---------- title and map ---------- */
-let keys={},sel=S.open,run=null,view='title';
+let keys={},sel=S.sel>=1&&S.sel<=12?S.sel:S.open,run=null,view='title';
 addEventListener('keydown',e=>{if(e.repeat||e.ctrlKey||e.metaKey||/SELECT|INPUT/.test(e.target.tagName))return;const k=e.key===' '?'Space':e.key;if(keys[k]){e.preventDefault();keys[k]()}});
+const lastAt=()=>{const[n,m]=(S.last||'').split('-').map(Number);return S.last&&spot(n,m)?[n,m]:null};
+const spotName=(n,m)=>m===9?'Fix-it words':`Zone ${n}, ${MIS(n)[m][0]}`;
+const where=(m,c)=>`${m===5?'page':'step'} ${Math.min(c.hits+1,c.tot)} of ${c.tot}`;
+function saved(){if(!S.intro)return'';const a=lastAt(),d=Object.keys(S.done).length;return`<p class="sv">Saved: ${a?`${spotName(...a)}, ${where(a[1],S.at[S.last])}`:d?`${d} mission${d>1?'s':''} finished`:'ready for your first mission'}</p>`}
+/* back to the exact spot, or to the map if no mission was open */
+function resume(){const a=lastAt();if(a){if(a[0])sel=a[0];start(...a)}else map()}
 function title(){view='title';keys={};app.innerHTML=`<div class="poster"><svg class="art" viewBox="0 0 1200 760" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><circle cx="600" cy="560" r="330" fill="#ffdc7d"/><path d="M0 760V480h90v-60h60v60h80V360h50v-50h44v50h40v130h100V420h120v80h80V380h36v-50h40v50h30v120h120v-60h80v60h70V340h80v140h60V430h120v330z" fill="#f0913a"/><path d="M0 760V610h140v-44h90v44h230v-30h110v30h260v-54h90v54h280v150z" fill="#0e5a66"/><path d="M0 760v-70h1200v70z" fill="#0a3c46"/></svg>
- <div class="txt"><h1>Catch the Glitch</h1><p>He guesses words. He skips words. You don’t.</p><button class="btn go" id="go">${S.intro?'Keep playing':'Play'}</button></div>
+ <div class="txt"><h1>Catch the Glitch</h1><p>He guesses words. He skips words. You don’t.</p><button class="btn go" id="go">${S.intro?'Keep playing':'Play'}</button>${saved()}${canSave?'':'<p class="warn">This browser is blocking saved progress. Everything will be lost when this page closes.</p>'}</div>
  <div style="position:relative;align-self:end;display:flex;align-items:flex-end;justify-content:center;gap:clamp(10px,9vw,130px);padding-bottom:58px"><div style="width:clamp(120px,min(24vw,40vh),290px)">${zip()}</div><div style="width:clamp(130px,min(27vw,45vh),330px);margin-bottom:-6px">${glitch()}</div></div>
  <div class="foot"><button class="link" id="gu">For grown-ups</button></div></div>`;
- const go=$('#go'),play0=go.textContent;go.onclick=()=>{unlock();S.intro?map():intro()};$('#gu').onclick=grown;
+ const go=$('#go'),play0=go.textContent;go.onclick=()=>{unlock();S.intro?resume():intro()};$('#gu').onclick=grown;
  if(D.url&&!raw){const wait=()=>{go.disabled=true;go.textContent='Loading voices';onPct=p=>{go.textContent='Loading voices '+p+'%'};
    loadVoices().then(()=>{go.disabled=false;go.textContent=play0},()=>{go.disabled=false;go.textContent='Voices did not load. Try again';go.onclick=e=>{e.preventDefault();title()}})};wait()}}
 async function intro(){S.intro=1;save();app.innerHTML=`<div class="stage">${far}<div class="top"><div class="say" id="say"></div><button class="btn go" id="n">Next</button></div><div class="bots"><div class="zipb">${zip()}</div><div class="gl">${glitch()}</div></div></div>`;
@@ -241,10 +255,10 @@ async function intro(){S.intro=1;save();app.innerHTML=`<div class="stage">${far}
  for(const k of['intro1','intro2']){$('#say').textContent=UT[k];play(UI[k]);await wait()}hush();map()}
 const MIS=n=>[['Learn the code','New sounds for this zone'],['Crack the word','Scan it, say it, pick the right voice'],n>8?['Chop shop','Cut long words into chunks']:['Build it','Hear a word, build it sound by sound'],['Bot names','Made-up words nobody can guess'],['Catch Glitch','Find the word he skipped or guessed'],['Read the story',Z[n-1].title]];
 const troubleList=()=>Object.keys(S.trouble).filter(k=>/^\d+-[wf]-/.test(k)&&+k.split('-')[0]<=S.open);
-function map(){view='map';run&&(run.dead=true);run=null;hush();keys={};const n=sel,z=Z[n-1],open=n<=S.open,next=[0,1,2,3,4,5].find(m=>!S.done[n+'-'+m]),t=troubleList().length;
- app.innerHTML=`<div class="map"><div class="bar"><h1 style="font-size:24px">Tin City</h1><span class="sp"></span>${bolts()}${t>2?`<button class="btn sm" id="fx">Fix-it: ${t} words</button>`:''}<button class="btn alt sm" id="ga">Garage</button><button class="btn alt sm" id="gu">Grown-ups</button></div>
+function map(){view='map';run&&(run.dead=true);run=null;hush();keys={};S.last='';S.sel=sel;save();const half=m=>spot(sel,m),n=sel,z=Z[n-1],open=n<=S.open,next=[0,1,2,3,4,5].find(m=>!S.done[n+'-'+m]),t=troubleList().length;
+ app.innerHTML=`<div class="map"><div class="bar"><h1 style="font-size:24px">Tin City</h1><span class="sp"></span>${bolts()}${t>2||spot(0,9)?`<button class="btn sm" id="fx">Fix-it: ${spot(0,9)?'keep going':t+' words'}</button>`:''}<button class="btn alt sm" id="ga">Garage</button><button class="btn alt sm" id="gu">Grown-ups</button></div>
  <div class="city"><div>${Z.map((q,i)=>`<button class="bld ${i+1===n?'on':''}" data-n="${i+1}" aria-label="Zone ${i+1}, ${q.name}${i+1>S.open?', locked':''}">${tower(i)}<b>${i+1}</b></button>`).join('')}</div></div></div>
- <div class="zone"><div class="in"><h2>${z.name}</h2><p>${open?z.sub:'Locked. Light every window in the zone before this one.'}</p>${open?`<div class="miss">${MIS(n).map(([a,b],m)=>`<button class="mi ${m===next?'next':''}" data-m="${m}"><b>${a}</b><span>${b}</span>${stars(S.done[n+'-'+m]||0)}</button>`).join('')}</div>`:''}</div></div>`;
+ <div class="zone"><div class="in"><h2>${z.name}</h2><p>${open?z.sub:'Locked. Light every window in the zone before this one.'}</p>${open?`<div class="miss">${MIS(n).map(([a,b],m)=>`<button class="mi ${m===next?'next':''}" data-m="${m}"><b>${a}</b><span>${half(m)?`Keep going from ${where(m,half(m))}`:b}</span>${stars(S.done[n+'-'+m]||0)}</button>`).join('')}</div>`:''}</div></div>`;
  const b=$('.bld.on');b.parentElement.parentElement.scrollLeft=b.offsetLeft-innerWidth/2+70;
  $$('.bld').forEach(e=>e.onclick=()=>{unlock();fx('tick');sel=+e.dataset.n;map()});$$('.mi').forEach(e=>e.onclick=()=>{unlock();start(n,+e.dataset.m)});
  $('#ga').onclick=garage;$('#gu').onclick=grown;if($('#fx'))$('#fx').onclick=()=>{unlock();start(0,9)}}
@@ -252,7 +266,7 @@ function map(){view='map';run&&(run.dead=true);run=null;hush();keys={};const n=s
 /* ---------- mission shell ---------- */
 class Quit extends Error{}
 const alive=R=>{if(R.dead)throw new Quit};
-function shell(R,total){R.total=total;R.hits=0;app.innerHTML=`<div class="stage"><div class="bar" style="position:relative;z-index:4"><button class="btn alt sm" id="quit">Map</button><div class="batt" title="Glitch’s battery">Glitch’s battery ${Array(total).fill('<i></i>').join('')}</div><span class="sp"></span>${bolts()}<button class="btn alt sm" id="how">How to play</button></div>
+function shell(R,total){R.total=total;R.hits=R.cp?R.cp.hits:0;app.innerHTML=`<div class="stage"><div class="bar" style="position:relative;z-index:4"><button class="btn alt sm" id="quit">Map</button><div class="batt" title="Glitch’s battery">Glitch’s battery ${Array.from({length:total},(_,i)=>`<i${i>=total-R.hits?' class="off"':''}></i>`).join('')}</div><span class="sp"></span>${bolts()}<button class="btn alt sm" id="how">How to play</button></div>
  ${far}<div class="bots"><div class="zipb">${zip()}</div><div class="gl">${glitch()}</div><div class="beam"></div></div><div class="top"><div class="say" id="say" aria-live="polite"></div><div id="tp" style="max-width:100%"></div></div></div><div class="panel" id="pn"></div>`;
  $('#quit').onclick=map;$('#how').onclick=()=>{say(UT[R.how]);play(UI[R.how])}}
 const say=t=>{$('#say').textContent=t},panel=h=>{$('#pn').innerHTML=h};
@@ -262,7 +276,7 @@ const praise=()=>play(UI['yes'+(1+Math.random()*5|0)]);
 function wrong(){fx('no')}
 /* wait for one of several buttons/keys: {id:key} */
 function ask(R,map2){return new Promise((res,rej)=>{keys={};const done=v=>{keys={};R.cancel=null;res(v)};R.cancel=()=>rej(new Quit);for(const[id,k]of Object.entries(map2)){const b=document.getElementById(id);if(b)b.onclick=()=>done(id);if(k)[].concat(k).forEach(q=>keys[q]=()=>done(id))}})}
-async function explain(R){if(S.seen[R.how]>1){say(UT[R.how]);return}S.seen[R.how]=(S.seen[R.how]||0)+1;save();say(UT[R.how]);panel(`<button class="btn" id="n">Start<kbd>Space</kbd></button>`);play(UI[R.how]);await ask(R,{n:['Space','Enter']});hush()}
+async function explain(R){if(R.cp||S.seen[R.how]>1){say(UT[R.how]);return}S.seen[R.how]=(S.seen[R.how]||0)+1;save();say(UT[R.how]);panel(`<button class="btn" id="n">Start<kbd>Space</kbd></button>`);play(UI[R.how]);await ask(R,{n:['Space','Enter']});hush()}
 function note(n,ok,k){const l=S.log[n]||(S.log[n]=[0,0]);l[1]++;if(ok)l[0]++;if(!k)return;if(!ok)S.trouble[k]=2;else if(S.trouble[k]&&run.fix){if(--S.trouble[k]<=0)delete S.trouble[k]}save()}
 
 /* ---------- the word tape ---------- */
@@ -299,17 +313,17 @@ async function win(R,us,w,first,ch){hit(R);say('');$('#tp').innerHTML=tape(us,''
 /* ---------- missions ---------- */
 function getRef(k){const[a,t,i]=k.split('-');return Z[a-1][t==='w'?'words':'fakes'][+i]}
 function deck(n,t,count){const a=Z[n-1][t==='w'?'words':'fakes'].map((_,i)=>`${n}-${t}-${i}`),s=S.misc;return shuf(a).sort((x,y)=>((S.trouble[y]?3:0)-(s[y]||0))-((S.trouble[x]?3:0)-(s[x]||0))).slice(0,count)}
-async function crack(R,list){R.how=R.how||'crack';shell(R,list.length);await explain(R);const q=[...list],again=new Set;let first=0;
+async function crack(R,list){R.how=R.how||'crack';shell(R,R.cp?R.cp.len:list.length);await explain(R);const cp=R.cp,q=[...(cp?cp.q:list)],again=new Set(cp?cp.again:[]),len=cp?cp.len:list.length;let first=cp?cp.first:0;const mk=h=>mark(R,{q:[...q],again:[...again],first,len},h);if(!cp)mk(0);
  while(q.length){const k=q.shift(),w=getRef(k),us=w[2],ch=+k.split('-')[0]>8;S.misc[k]=(S.misc[k]||0)+1;
   say(k.includes('-f-')?'A bot’s name! Sound it out loud.':'Say each '+(ch?'chunk':'sound')+' out loud.');const help=await scan(R,us,ch);
   say('Say the whole word. Which voice reads it right?');const t=await voices(R,w,us,ch),re=again.has(k);
   if(!re){note(+k.split('-')[0],!t,k);if(!t)first++;else{R.miss.push(w[0]);again.add(k);q.splice(Math.min(2,q.length),0,k)}}
-  if(t&&!re){say('You will see that word again.');await win0(R,us,w,ch)}else{pay(re?1:help?2:3);await win(R,us,w,!t&&!re,ch)}}
- return first/list.length}
+  if(t&&!re){mk(0);say('You will see that word again.');await win0(R,us,w,ch)}else{pay(re?1:help?2:3);mk(1);await win(R,us,w,!t&&!re,ch)}}
+ return first/len}
 async function win0(R,us,w,ch){$('#tp').innerHTML=tape(us,'',ch);panel('<p class="big" style="margin:0;font-size:24px">That’s the one.</p>');await play(UI.yes4);alive(R);await play(w[1]);alive(R);await sleep(300);alive(R)}
-async function build(R,n){R.how='build';const c=shuf(Z[n-1].chains.map((_,i)=>i)).sort((a,b)=>(S.misc[n+'c'+a]||0)-(S.misc[n+'c'+b]||0))[0],ws=Z[n-1].chains[c];S.misc[n+'c'+c]=(S.misc[n+'c'+c]||0)+1;
- shell(R,ws.length);await explain(R);let first=0;const pool={};Z.slice(Math.max(0,n-2),n).forEach(z=>z.words.forEach(w=>w[2].forEach(u=>{if(u[2]===0)pool[u[0]]=u})));
- for(let x=0;x<ws.length;x++){const w=ws[x],us=w[2],prev=x?ws[x-1][0]:'';let miss=0;const need=new Set(us.map(u=>u[1]));R.ans=us.map(u=>u[0]);
+async function build(R,n){R.how='build';const cp=R.cp,c=cp?cp.c:shuf(Z[n-1].chains.map((_,i)=>i)).sort((a,b)=>(S.misc[n+'c'+a]||0)-(S.misc[n+'c'+b]||0))[0],ws=Z[n-1].chains[c];if(!cp)S.misc[n+'c'+c]=(S.misc[n+'c'+c]||0)+1;
+ shell(R,ws.length);await explain(R);let first=cp?cp.first:0;if(!cp)mark(R,{c,x:0,first});const pool={};Z.slice(Math.max(0,n-2),n).forEach(z=>z.words.forEach(w=>w[2].forEach(u=>{if(u[2]===0)pool[u[0]]=u})));
+ for(let x=cp?cp.x:0;x<ws.length;x++){const w=ws[x],us=w[2],prev=x?ws[x-1][0]:'';let miss=0;const need=new Set(us.map(u=>u[1]));R.ans=us.map(u=>u[0]);
   const extra=shuf(Object.values(pool).filter(u=>!need.has(u[1])&&!us.some(q=>q[0]===u[0])));const vow=extra.filter(u=>/^[aeiou]/.test(u[0])).slice(0,2),con=extra.filter(u=>!/^[aeiou]/.test(u[0])).slice(0,2);
   if(x){const p=ws[x-1][2].filter(u=>!need.has(u[1])&&!us.some(q=>q[0]===u[0])&&![...vow,...con].some(q=>q[0]===u[0]));con.push(...p.slice(0,1))}
   const bank=shuf([...us,...vow,...con]);let put=Array(us.length).fill(-1);
@@ -327,9 +341,9 @@ async function build(R,n){R.how='build';const c=shuf(Z[n-1].chains.map((_,i)=>i)
       put=put.map((p,j)=>j<f?p:-1);busy=false;draw(m.map((q,j)=>j<f?'ok':''));bind();
       if(miss>1){const s=steps(us).find(s=>s.includes(f));say('Listen for this sound.');play(us[s?s[0]:f][1])}else head()}})};
    draw();bind()});R.cancel=null;
-  note(n,!miss);if(!miss)first++;else{R.miss.push(w[0])}pay(miss?1:3);await win(R,us,w,!miss)}
+  note(n,!miss);if(!miss)first++;else{R.miss.push(w[0])}pay(miss?1:3);mark(R,{c,x:x+1,first},1);await win(R,us,w,!miss)}
  return first/ws.length}
-async function chop(R,list){R.how='chop';shell(R,list.length);await explain(R);let first=0;const q=[...list],again=new Set;
+async function chop(R,list){R.how='chop';const cp=R.cp,len=cp?cp.len:list.length;shell(R,len);await explain(R);let first=cp?cp.first:0;const q=[...(cp?cp.q:list)],again=new Set(cp?cp.again:[]);const mk=h=>mark(R,{q:[...q],again:[...again],first,len},h);if(!cp)mk(0);
  while(q.length){const k=q.shift(),n=+k.split('-')[0],w=getRef(k),us=w[2],t=w[0],cuts=[];let c=0,miss=0,v=false;us.slice(0,-1).forEach(u=>cuts.push(c+=u[0].length));R.ans=cuts;const got=new Set;
   S.misc[k]=(S.misc[k]||0)+1;
   const draw=()=>{$('#tp').innerHTML=`<div class="tape word">${[...t].map((l,i)=>`<span class="l ${v&&/[aeiouy]/.test(l)&&!(l==='y'&&!i)?'v':''}">${l}</span>${i<t.length-1?`<button class="gap ${got.has(i+1)?'cut':''}" data-p="${i+1}" aria-label="Chop after ${t.slice(0,i+1)}"></button>`:''}`).join('')}</div>`;
@@ -338,13 +352,13 @@ async function chop(R,list){R.how='chop';shell(R,list.length);await explain(R);l
   await new Promise((res,rej)=>{R.cancel=()=>rej(new Quit);keys={};bind=()=>$$('.gap').forEach(g=>g.onclick=()=>{const p=+g.dataset.p;if(got.has(p))return;if(cuts.includes(p)){got.add(p);fx('cut');draw();bind();if(!left())res();else say(`${left()} more.`)}
     else{miss++;wrong();v=true;draw();bind();play(UI[n===11?'chopend':n===12?'choppre':'chopno']);say(n===11?'Not there. Look for the ending.':n===12?'Not there. Look for chunks you know.':'Not there. Two consonants between the vowels? Chop between them.');if(miss>2){const m=cuts.find(x=>!got.has(x));got.add(m);say('It goes here.');draw();bind();if(!left())res()}}});draw();bind()});
   R.cancel=null;keys={};await sleep(250);alive(R);say('Read each chunk out loud.');const help=await scan(R,us,true);say('Say the whole word. Which voice reads it right?');const tr=await voices(R,w,us,true),re=again.has(k);
-  if(!re){note(n,!tr&&miss<2,tr?k:null);if(!tr&&!miss)first++;if(tr){R.miss.push(t);again.add(k);q.splice(Math.min(2,q.length),0,k);say('You will see that word again.');await win0(R,us,w,true);continue}}
-  pay(tr||re?1:miss||help?2:3);await win(R,us,w,!tr&&!miss&&!re,true)}
- return first/list.length}
+  if(!re){note(n,!tr&&miss<2,tr?k:null);if(!tr&&!miss)first++;if(tr){R.miss.push(t);again.add(k);q.splice(Math.min(2,q.length),0,k);mk(0);say('You will see that word again.');await win0(R,us,w,true);continue}}
+  pay(tr||re?1:miss||help?2:3);mk(1);await win(R,us,w,!tr&&!miss&&!re,true)}
+ return first/len}
 const words=(ws,c='')=>ws.map((w,i)=>`<button class="w ${c}" data-i="${i}">${w}</button>`).join('');
 const kara=(id,o={})=>play(id,{...o,word:i=>$$('#tp .w').forEach((w,j)=>w.classList.toggle('now',j===i))});
-async function catchG(R,n){R.how='catch';const all=Z[n-1].say,bad=shuf(all.filter(s=>s.m)),ok=all.filter(s=>!s.m);let list=shuf([...bad.slice(0,6),...ok.slice(0,1)]);shell(R,list.length);await explain(R);let first=0;
- for(const s of list){let miss=0;R.ans=s.b;const no=new Set;say('Read it out loud first. Touch every word with your eyes.');$('#tp').innerHTML=`<div class="tape text">${words(s.t)}</div>`;
+async function catchG(R,n){R.how='catch';const all=Z[n-1].say,bad=shuf(all.filter(s=>s.m)),ok=all.filter(s=>!s.m);const cp=R.cp,list=cp?cp.l.map(i=>all[i]):shuf([...bad.slice(0,6),...ok.slice(0,1)]),l=list.map(s=>all.indexOf(s));shell(R,list.length);await explain(R);let first=cp?cp.first:0;if(!cp)mark(R,{l,i:0,first});
+ for(let x=cp?cp.i:0;x<list.length;x++){const s=list[x];let miss=0;R.ans=s.b;const no=new Set;say('Read it out loud first. Touch every word with your eyes.');$('#tp').innerHTML=`<div class="tape text">${words(s.t)}</div>`;
   $$('#tp .w').forEach((e,i)=>e.onclick=()=>helpWord(s.w[i]));
   panel(`<button class="btn" id="n">I read it. Now Glitch reads<kbd>Space</kbd></button>`);await ask(R,{n:['Space','Enter']});
   const gl=$('.gl'),hear=async()=>{gl.classList.add('talk');await play(s.g,{robot:1});gl.classList.remove('talk')};
@@ -352,21 +366,20 @@ async function catchG(R,n){R.how='catch';const all=Z[n-1].say,bad=shuf(all.filte
   for(;;){say('Which word did Glitch mess up? Tap it.');$('#tp').innerHTML=`<div class="tape text pick">${s.t.map((w,i)=>`<button class="w ${no.has(i)?'no':''}" data-i="${i}">${w}</button>`).join('')}</div>`;
    panel(`<div class="row"><button class="btn alt" id="r">Hear Glitch again<kbd>Space</kbd></button>${no.has(-1)?'':'<button class="btn" id="c">He got every word right</button>'}</div>`);
    const p=await new Promise((res,rej)=>{R.cancel=()=>rej(new Quit);keys={Space:hear};$('#r').onclick=hear;if($('#c'))$('#c').onclick=()=>res(-1);$$('#tp .w').forEach((e,i)=>e.onclick=()=>res(i))});R.cancel=null;keys={};hush();
-   if(p===s.b){hit(R);const e=$$('#tp .w');if(p>=0)e[p].classList.add('yes');say(s.m==='skip'?`Glitch skipped “${s.t[p].replace(/[.,!?]/g,'')}.”`:s.m==='swap'?`Glitch said “${s.s}.” The tape says “${s.t[p].replace(/[.,!?]/g,'')}.”`:'Glitch read every word this time.');panel('');await play(UI[s.m==='skip'?'skipd':s.m==='swap'?'swapd':'clean']);alive(R);await kara(s.a);alive(R);break}
+   if(p===s.b){note(n,!miss);if(!miss)first++;pay(miss?1:3);hit(R);mark(R,{l,i:x+1,first});const e=$$('#tp .w');if(p>=0)e[p].classList.add('yes');say(s.m==='skip'?`Glitch skipped “${s.t[p].replace(/[.,!?]/g,'')}.”`:s.m==='swap'?`Glitch said “${s.s}.” The tape says “${s.t[p].replace(/[.,!?]/g,'')}.”`:'Glitch read every word this time.');panel('');await play(UI[s.m==='skip'?'skipd':s.m==='swap'?'swapd':'clean']);alive(R);await kara(s.a);alive(R);break}
    miss++;no.add(p);wrong();const m=s.b<0?'wascl':'wasbad';if(p===-1){say(UT.wasbad);await play(UI.wasbad)}else{say(s.b<0?UT.wascl:'He read that word right. '+UT.listen);await play(UI[s.b<0?'wascl':'listen'])}alive(R);
-   if(miss>1){say('Slow it down. Read along with Zip, then hear Glitch again.');await kara(s.a);alive(R)}await sleep(200);alive(R);await hear();alive(R)}
-  note(n,!miss);if(!miss)first++;pay(miss?1:3)}
+   if(miss>1){say('Slow it down. Read along with Zip, then hear Glitch again.');await kara(s.a);alive(R)}await sleep(200);alive(R);await hear();alive(R)}}
  return first/list.length}
 /* help on a word: sounds first, whole word last */
 function helpWord(w,flag){return new Promise(res=>{const o=document.createElement('div');o.className='ov';const us=w[2],st=steps(us),seen=new Set,old=keys;o.innerHTML=`<div class="card"><p>Tap each part. Say its sound. Then blend it.</p><div class="tape word" style="box-shadow:none;font-size:clamp(44px,9vw,88px)">${us.map((u,i)=>`<button class="g ${isSil(u)?'sil':''} ${(u[2]&1)&&u[2]!==3?'odd':''}" data-i="${i}">${u[0]}</button>`).join('')}</div>${us.some(u=>u[2]===1||(u[2]===3&&0))?'<p>The gold part breaks the rules.</p>':''}<div class="row"><button class="btn alt" id="hw" disabled>Hear the word</button><button class="btn" id="hc">I can read it<kbd>Space</kbd></button></div></div>`;document.body.append(o);
   const g=$$('.g',o);g.forEach((b,i)=>b.onclick=()=>{const s=st.find(s=>s.includes(i));g.forEach((x,j)=>x.classList.toggle('now',s.includes(j)));play(us[s[0]][1]);seen.add(s[0]);if(seen.size===st.length)$('#hw',o).disabled=false});
   $('#hw',o).onclick=()=>play(w[1]);const end=()=>{hush();o.remove();keys=old;res()};$('#hc',o).onclick=end;keys={Space:end,Escape:end};$('#hc',o).focus()})}
-async function story(R,n){R.how='story';const z=Z[n-1];shell(R,z.pages.length);await explain(R);let first=0;
- for(const p of z.pages){let i=0,at=0;const fl=new Set;
-  say(z.title);$('#tp').innerHTML=`<div class="tape text">${words(p.t,'dim')}</div>`;const e=$$('#tp .w');
-  panel(`<div class="row"><button class="btn" id="n">Next word<kbd>Space</kbd></button><button class="btn alt" id="h">Help<kbd>H</kbd></button><button class="btn alt" id="x">Read again<kbd>X</kbd></button></div><p style="margin:0;font-size:15px">Grown-up: press X when a word is skipped or guessed, then have it sounded out.</p>`);
-  await new Promise((res,rej)=>{R.cancel=()=>rej(new Quit);const show=()=>{e.forEach((w,j)=>{w.classList.toggle('now',j===i);w.classList.toggle('dim',j>i)});at=performance.now()};
-   const nx=()=>{if(performance.now()-at<280)return;const tw='s-'+p.w[i][0].toLowerCase();if(!fl.has(i)&&S.trouble[tw]){delete S.trouble[tw];save()}i++;if(i>=e.length){e[i-1].classList.remove('now');res();return}show()},hp=async()=>{fl.add(i);e[i].classList.add('flag');await helpWord(p.w[i])},xx=()=>{fl.add(i);e[i].classList.add('flag');fx('tick');S.trouble['s-'+p.w[i][0].toLowerCase()]=1;save()};
+async function story(R,n){R.how='story';const z=Z[n-1];shell(R,z.pages.length);await explain(R);const cp=R.cp;let first=cp?cp.first:0;
+ for(let pg=cp?cp.pg:0;pg<z.pages.length;pg++){const p=z.pages[pg],here=cp&&cp.pg===pg;let i=here?cp.w:0,at=0;const fl=new Set(here?cp.fl:[]),mk=()=>mark(R,{pg,w:i,fl:[...fl],first});mk();
+  say(z.title);$('#tp').innerHTML=`<div class="tape text">${words(p.t,'dim')}</div>`;const e=$$('#tp .w');fl.forEach(j=>e[j]&&e[j].classList.add('flag'));if(i>=e.length)e.forEach(w=>w.classList.remove('dim'));
+  if(i<e.length)panel(`<div class="row"><button class="btn" id="n">Next word<kbd>Space</kbd></button><button class="btn alt" id="h">Help<kbd>H</kbd></button><button class="btn alt" id="x">Read again<kbd>X</kbd></button></div><p style="margin:0;font-size:15px">Grown-up: press X when a word is skipped or guessed, then have it sounded out.</p>`);
+  if(i<e.length)await new Promise((res,rej)=>{R.cancel=()=>rej(new Quit);const show=()=>{e.forEach((w,j)=>{w.classList.toggle('now',j===i);w.classList.toggle('dim',j>i)});at=performance.now()};
+   const nx=()=>{if(performance.now()-at<280)return;const tw='s-'+p.w[i][0].toLowerCase();if(!fl.has(i)&&S.trouble[tw]){delete S.trouble[tw];save()}i++;mk();if(i>=e.length){e[i-1].classList.remove('now');res();return}show()},hp=async()=>{fl.add(i);mk();e[i].classList.add('flag');await helpWord(p.w[i])},xx=()=>{fl.add(i);e[i].classList.add('flag');fx('tick');S.trouble['s-'+p.w[i][0].toLowerCase()]=1;mk()};
    const bind=()=>{keys={Space:nx,ArrowRight:nx,h:hp,x:xx}};bind();$('#n').onclick=nx;$('#h').onclick=hp;$('#x').onclick=xx;e.forEach((w,j)=>w.onclick=()=>{if(j===i)nx()});show()});
   R.cancel=null;say(UT.again);play(UI.again);e.forEach((w,j)=>w.onclick=()=>helpWord(p.w[j]));
   panel(`<div class="row"><button class="btn alt" id="r">Hear Zip read it</button><button class="btn" id="n">I read it again<kbd>Space</kbd></button></div>`);
@@ -374,21 +387,21 @@ async function story(R,n){R.how='story';const z=Z[n-1];shell(R,z.pages.length);a
   const c=shuf(p.c);let miss=0;R.ans=c.indexOf(p.c[0]);$('#tp').innerHTML='<div class="tape text" style="font-size:24px">Which word was on the page?</div>';say(UT.check);play(UI.check);
   panel(`<div class="row">${c.map((w,j)=>`<button class="tile" data-j="${j}">${w}</button>`).join('')}</div>`);
   await new Promise((res,rej)=>{R.cancel=()=>rej(new Quit);$$('.tile').forEach((t,j)=>t.onclick=()=>{if(c[j]===p.c[0])res();else{miss++;t.classList.add('used');wrong();play(UI.no1)}})});R.cancel=null;
-  note(n,!miss);if(!miss)first++;pay(miss?3:6);hit(R);panel(`<p class="big" style="margin:0;font-size:26px">Yes, “${p.c[0]}.”</p>`);await praise();alive(R);await sleep(300);alive(R)}
+  note(n,!miss);if(!miss)first++;pay(miss?3:6);hit(R);mark(R,{pg:pg+1,w:0,fl:[],first});panel(`<p class="big" style="margin:0;font-size:26px">Yes, “${p.c[0]}.”</p>`);await praise();alive(R);await sleep(300);alive(R)}
  return first/z.pages.length}
-async function learn(R,n){R.how='lesson';const z=Z[n-1];shell(R,z.cards.length+z.demo.length+z.hearts.length);await explain(R);
- for(const c of z.cards){const us=c.w[2],ch=us.length>1&&!c.g;say(c.tip);$('#tp').innerHTML=c.g?`<div class="tape word"><button class="g now" data-i="0">${c.g.replace('_','<span style="color:#9fb0b3">_</span>')}</button></div>`:tape(us,'',true);
+async function learn(R,n){R.how='lesson';const z=Z[n-1];const from=R.cp?R.cp.i:0,all=z.cards.length+z.demo.length+z.hearts.length;let t=0;shell(R,all);await explain(R);if(!R.cp)mark(R,{i:0});
+ for(const c of z.cards){if(t++<from)continue;const us=c.w[2],ch=us.length>1&&!c.g;say(c.tip);$('#tp').innerHTML=c.g?`<div class="tape word"><button class="g now" data-i="0">${c.g.replace('_','<span style="color:#9fb0b3">_</span>')}</button></div>`:tape(us,'',true);
   const go=async()=>{if(c.g){if(!await play(c.p))return;await sleep(200);if(!await play(c.ta))return;await sleep(150);if(!await play(c.p))return;await sleep(200);if(R.dead||!$('#ex'))return;$('#ex').innerHTML=mini(us);await play(c.w[1])}else{if(!await play(c.ta))return;for(const s of steps(us)){if(R.dead)return;lit(s);if(!await play(us[s[0]][1]))return;await sleep(180)}lit([]);await play(c.w[1])}};
   const mini=us=>us.map(u=>u[0]).join('');
   panel(`<div class="row" style="align-items:center">${c.g?`<span class="tile" id="ex" style="min-width:3em;min-height:58px;text-align:center"></span>`:''}<button class="btn alt" id="r">Hear it again<kbd>H</kbd></button><button class="btn" id="n">I said it. Next<kbd>Space</kbd></button></div>`);
-  if(c.g)$('#tp .g').onclick=()=>play(c.p);else tapHear(us);go();while(await ask(R,{n:['Space','Enter'],r:'h'})==='r')go();hush();hit(R);await sleep(350);alive(R)}
- for(const w of z.demo){say('Now use it. Uncover each sound and say it. Then say the word.');await scan(R,w[2],false,true);await play(w[1]);alive(R);hit(R);await sleep(400);alive(R)}
- if(z.hearts.length){say(UT.hearts);play(UI.hearts)}
- for(const w of z.hearts){$('#tp').innerHTML=tape(w[2]);tapHear(w[2]);panel(`<div class="row"><button class="btn alt" id="r">Hear the parts<kbd>H</kbd></button><button class="btn" id="n">I said it. Next<kbd>Space</kbd></button></div>`);
-  while(await ask(R,{n:['Space','Enter'],r:'h'})==='r'){hush();soundOut(R,w[2]).then(()=>play(w[1])).catch(()=>{})}hush();say('Study the gold part.');await play(w[1]);alive(R);hit(R);await sleep(250);alive(R)}
+  if(c.g)$('#tp .g').onclick=()=>play(c.p);else tapHear(us);go();while(await ask(R,{n:['Space','Enter'],r:'h'})==='r')go();hush();hit(R);mark(R,{i:t});await sleep(350);alive(R)}
+ for(const w of z.demo){if(t++<from)continue;say('Now use it. Uncover each sound and say it. Then say the word.');await scan(R,w[2],false,true);await play(w[1]);alive(R);hit(R);mark(R,{i:t});await sleep(400);alive(R)}
+ if(z.hearts.length&&from<all){say(UT.hearts);play(UI.hearts)}
+ for(const w of z.hearts){if(t++<from)continue;$('#tp').innerHTML=tape(w[2]);tapHear(w[2]);panel(`<div class="row"><button class="btn alt" id="r">Hear the parts<kbd>H</kbd></button><button class="btn" id="n">I said it. Next<kbd>Space</kbd></button></div>`);
+  while(await ask(R,{n:['Space','Enter'],r:'h'})==='r'){hush();soundOut(R,w[2]).then(()=>play(w[1])).catch(()=>{})}hush();say('Study the gold part.');await play(w[1]);alive(R);hit(R);mark(R,{i:t});await sleep(250);alive(R)}
  pay(10);return 1}
 
-async function start(n,m){hush();const R=run={dead:false,miss:[],earn:0,cancel:null};view='mission';let acc;
+async function start(n,m){hush();const cp=spot(n,m),R=run={dead:false,miss:cp?[...cp.miss]:[],earn:cp?cp.earn:0,cancel:null,key:n+'-'+m,cp};view='mission';S.last=R.key;save();let acc;
  try{
   if(m===0)acc=await learn(R,n);
   if(m===1){const old=shuf(troubleList().filter(k=>+k.split('-')[0]<n)).slice(0,2);acc=await crack(R,[...deck(n,'w',8),...old])}
@@ -398,7 +411,7 @@ async function start(n,m){hush();const R=run={dead:false,miss:[],earn:0,cancel:n
   if(m===5)acc=await story(R,n);
   if(m===9){R.how='fix';R.fix=true;acc=await crack(R,shuf(troubleList()).slice(0,8))}
  }catch(e){if(e instanceof Quit)return;throw e}
- if(R.dead)return;const st=acc>=.85?3:acc>=.6?2:1;let opened=false,fin=false;
+ if(R.dead)return;delete S.at[R.key];S.last='';const st=acc>=.85?3:acc>=.6?2:1;let opened=false,fin=false;
  if(m<9){const k=n+'-'+m;S.done[k]=Math.max(S.done[k]||0,st);if([0,1,2,3,4,5].every(q=>S.done[n+'-'+q])&&S.open===n){if(n<12){S.open=n+1;opened=true}else if(!S.end){S.end=1;fin=true}}}
  save();fx('win');const o=document.createElement('div');o.className='ov';const msg=fin?UT.end:opened?UT.zone:st===3?'Sharp reading. You looked at every sound.':st===2?'Good work. Play it again to get three stars.':'You kept going, and that is how you get better.';
  o.innerHTML=`<div class="card"><div class="who">${fin?glitch():zip()}</div><h2>${fin?'Tin City is fixed!':opened?'New zone open!':'Mission complete!'}</h2>${stars(st)}<p class="bolts">${BOLT} +${R.earn} bolts</p><p>${msg}</p>${R.miss.length?`<p>Tricky words to practice: <b>${[...new Set(R.miss)].join(', ')}</b></p>`:''}<button class="btn" id="ok">Back to the map<kbd>Space</kbd></button></div>`;
