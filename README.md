@@ -2,7 +2,7 @@
 
 A phonics game for practicing decoding: read the letters, left to right, and turn them into sounds.
 
-It has 12 zones, from short vowels up to multi-syllable words, with word building, made-up words, stories and a robot to dress up. There are no picture clues, no guessing from context and no memorizing words by shape.
+It has 12 zones, from short vowels up to multi-syllable words, with word building, made-up words, stories and a robot to dress up. Each zone ends with a new passage and questions about it, and the player taps the sentence that proves each answer. There are no picture clues, no guessing from context and no memorizing words by shape.
 
 ## Files
 
